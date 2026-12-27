@@ -40,7 +40,7 @@ main.no{user-select:none;-webkit-user-select:none;touch-action:none}
 .tours b{display:block;font:400 25px/1.1 "Abril Fatface",serif;margin-bottom:4px}
 .fan{height:150px;width:270px;position:relative;margin-bottom:14px}
 .fan .card{position:absolute;left:92px;top:18px;transform-origin:50% 130%}
-#sceau{background:none;border-radius:50%;padding:0;width:12px;height:12px;min-height:12px;position:fixed;right:14px;bottom:14px;background:var(--d)}
+#sceau::before{content:"";position:absolute;inset:-18px}#sceau{background:none;border-radius:50%;padding:0;width:12px;height:12px;min-height:12px;position:fixed;right:14px;bottom:14px;background:var(--d)}
 #sceau.on{background:var(--g)}
 .paquet{position:relative;width:170px;height:238px}
 .paquet .card{position:absolute;inset:0;--w:170px}
@@ -72,6 +72,21 @@ main.no{user-select:none;-webkit-user-select:none;touch-action:none}
 .env{width:min(80vw,330px);aspect-ratio:3/2;background:var(--c);border-radius:12px;position:relative;padding:0;overflow:hidden}
 .env::before{content:"";position:absolute;inset:0;background:linear-gradient(#ecd9bb,#ecd9bb);clip-path:polygon(0 0,100% 0,50% 62%)}
 .env::after{content:"";position:absolute;left:50%;top:58%;width:64px;height:64px;margin:-32px;border-radius:50%;background:var(--d);border:5px solid var(--r)}
+</style>
+<style>
+.guide{display:block;max-width:760px;margin:auto;text-align:left;min-height:0}
+.guide h1{font-size:clamp(34px,9vw,56px);margin-bottom:12px}
+.guide section{background:var(--c);color:var(--k);border-radius:14px;padding:20px;margin-top:18px}
+.guide h2{font-size:29px;margin-bottom:6px}.guide ol{margin:12px 0;padding-left:26px}.guide li{margin:7px 0}
+.guide .dis{background:var(--d);color:var(--c);border-radius:10px;padding:10px 14px;margin:12px 0;font-weight:600}
+.guide .row{justify-content:flex-start;margin-top:14px}.guide section button{background:var(--r);color:var(--c)}.guide section button.s{background:var(--d)}
+.choix{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;width:100%;max-width:420px}
+.choix:not(.deux) button:last-child{grid-column:1/-1}
+.choix button{padding:0;min-height:64px;font:400 28px "Abril Fatface",serif}.choix .red{color:#d0211a}
+.choix.deux{grid-template-columns:1fr 1fr}.choix.deux button{min-height:110px;font-size:56px}
+.prive{background:var(--k);color:var(--c);border-radius:10px;padding:10px 14px;font-weight:800}
+input.rep{font:600 22px Karla,sans-serif;width:100%;max-width:420px;padding:14px;border:0;border-radius:10px;text-align:center}
+.cadran{position:fixed;inset:0;pointer-events:none;z-index:3}.cadran span{position:absolute;transform:translate(-50%,-50%);background:var(--k);color:var(--c);border-radius:20px;padding:5px 10px;font-weight:800}
 </style>
 <div id="app"></div>
 <script>//---------------------------------------------------------------------
@@ -2378,11 +2393,12 @@ const $ = s => document.querySelector(s), app = $('#app');
 const V = ['A','2','3','4','5','6','7','8','9','10','V','D','R'], VN = ['as','2','3','4','5','6','7','8','9','10','valet','dame','roi'];
 const S = ['♥\uFE0E','♠\uFE0E','♦\uFE0E','♣\uFE0E'], SN = ['cœur','pique','carreau','trèfle'];
 const val = c => c % 13, coul = c => Math.floor(c / 13), nom = c => `${VN[val(c)]} de ${SN[coul(c)]}`;
+const art = c => (val(c) === 0 ? 'l’' : val(c) === 11 ? 'la ' : 'le ') + nom(c), maj = t => t[0].toUpperCase() + t.slice(1);
 const carte = (c, k = '', st = '') => `<div class="card ${coul(c) % 2 ? '' : 'red'} ${k}" style="${st}"><i>${V[val(c)]}<br>${S[coul(c)]}</i>${S[coul(c)]}<i>${V[val(c)]}<br>${S[coul(c)]}</i></div>`;
 const melange = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const suite = n => Array.from({length:n}, (_, i) => i);
 const mem = { get: () => { try { return localStorage.getItem('cabinet') === '1'; } catch { return prive; } }, set: v => { prive = v; try { localStorage.setItem('cabinet', v ? '1' : '0'); } catch {} } };
-let prive = false;
+let prive = false, expert = false; try { expert = localStorage.getItem('expert') === '1'; } catch {}
 const buzz = t => { try { navigator.vibrate && navigator.vibrate(t); } catch {} };
 const vue = (html, no) => { app.innerHTML = `<button class="back">Retour</button><main class="${no ? 'no' : ''}">${html}</main>`; $('.back').onclick = accueil; scrollTo(0, 0); };
 const attendre = ms => new Promise(r => setTimeout(r, ms));
@@ -2400,23 +2416,65 @@ function accueil() {
   app.innerHTML = `<main><div class="fan" aria-hidden="true">${f.map((c, i) => carte(c, '', `transform:rotate(${(i - 2) * 17}deg)`)).join('')}</div>
   <h1>Le Cabinet des pensées</h1><p>Vide ton esprit. Choisis une expérience.</p>
   <ul class="tours">${T.map((t, i) => `<li><button data-i="${i}"><b>${t[0]}</b>${t[1]}</button></li>`).join('')}</ul></main><button id="sceau" class="${mem.get() ? 'on' : ''}" aria-label="Sceau" tabindex="-1"></button>`;
-  document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => T[b.dataset.i][2]());
-  let n = 0, t; $('h1').onclick = () => { clearTimeout(t); t = setTimeout(() => n = 0, 1500); if (++n >= 5) { n = 0; mem.set(!mem.get()); buzz(40); $('#sceau').classList.toggle('on', mem.get()); } };
+  document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => (+b.dataset.i === 5 && mem.get() && !expert ? prepOracle : T[b.dataset.i][2])());
+  let n = 0, t; $('h1').onclick = () => { clearTimeout(t); t = setTimeout(() => n = 0, 1500); if (++n >= 5) { n = 0; mem.set(true); buzz(40); guide(); } };
+  $('#sceau').onclick = () => mem.get() && guide();
 }
 const refuse = () => vue(`<h2>Le cabinet reste muet</h2><p>Cette expérience ne s’ouvre qu’en présence du mentaliste.</p>`);
 
 /* 1. L'enveloppe */
 function enveloppe() {
   if (!mem.get()) return refuse();
+  if (!expert) return facile();
+  secret();
+}
+function facile() {
+  vue(`<p class="prive">Toi seul regardes l’écran</p><h2>Quelle couleur a-t-elle dit ?</h2><div class="choix deux">${S.map((x, i) => `<button data-s="${i}" class="${i % 2 ? '' : 'red'}">${x}</button>`).join('')}</div>`);
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = +b.dataset.s;
+    vue(`<p class="prive">Toi seul regardes l’écran</p><h2>Quelle valeur ? ${S[s]}</h2><div class="choix">${V.map((x, i) => `<button data-v="${i}">${x}</button>`).join('')}</div><p>A = as, V = valet, D = dame, R = roi</p>`);
+    document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vue(`<h2>Pense très fort à ta carte</h2><p>Le paquet est déjà prêt.</p><div class="paquet"><div class="card dos"></div></div>`); pret(s * 13 + +b.dataset.v); }); });
+}
+function secret(but) {
   vue(`<h2>Pense à une carte</h2><p>N’importe laquelle des 52. Quand tu es sûr de toi, dis-la à voix haute.</p><div class="paquet"><div class="card dos"></div></div><p class="num" id="num">Paquet n° 00</p>`, true);
-  let s = -1; const m = $('main');
+  let s = -1; const m = $('main'); if (but !== undefined) { $('main h2').innerHTML = `Trouve ${art(but)}`; $('main p').textContent = 'Touche d’abord la couleur, puis la valeur.'; $('main h2').style.cssText = 'position:fixed;top:62px;left:10px;right:10px;font-size:26px'; $('main p').style.cssText = 'position:fixed;top:98px;left:10px;right:10px;max-width:none'; cadran(0); }
   m.onpointerdown = e => {
     e.preventDefault(); const p = $('.paquet'); p.classList.remove('go'); void p.offsetWidth; p.classList.add('go'); buzz(12);
     const W = innerWidth, H = innerHeight, x = e.clientX - W / 2, y = e.clientY - H / 2;
-    if (s < 0) { s = (y > 0 ? 2 : 0) + (x > 0 ? 1 : 0); $('#num').textContent = `Paquet n° ${s + 1}0`; return; }
+    if (s < 0) { s = (y > 0 ? 2 : 0) + (x > 0 ? 1 : 0); $('#num').textContent = `Paquet n° ${s + 1}0`; if (but !== undefined) cadran(1); return; }
     const h = Math.round((Math.atan2(x, -y) * 180 / Math.PI + 360) / 30) % 12 || 12, v = Math.hypot(x, y) < 62 ? 12 : h - 1;
+    if (but !== undefined) { m.onpointerdown = null; return entraine(but, s * 13 + v); }
     m.onpointerdown = null; $('#num').textContent = `Paquet n° ${s + 1}${v + 1}`; pret(s * 13 + v);
   };
+}
+function cadran(k) {
+  const o = $('.cadran'); o && o.remove(); const d = document.createElement('div'); d.className = 'cadran'; const W = innerWidth, H = innerHeight;
+  const p = k ? V.map((v, i) => i === 12 ? [W / 2, H / 2, 'R'] : [W / 2 + Math.sin((i + 1) * Math.PI / 6) * Math.min(150, W * .4), H / 2 - Math.cos((i + 1) * Math.PI / 6) * Math.min(150, W * .4), v]) : S.map((x, i) => [W * (i % 2 ? .82 : .18), H * (i > 1 ? .72 : .32), x]);
+  d.innerHTML = p.map(a => `<span style="left:${a[0]}px;top:${a[1]}px">${a[2]}</span>`).join(''); app.append(d);
+}
+function entraine(but, fait) {
+  const ok = but === fait; vue(`<h2>${ok ? 'Parfait !' : 'Presque'}</h2>${carte(fait, 'pop', '--w:150px')}<p>${ok ? `C’est bien ${art(but)}.` : `Il fallait ${art(but)}, tu as fait ${art(fait)}.`}</p><button id="z">Une autre</button><button id="y" class="s">Retour au mode d’emploi</button>`);
+  $('#z').onclick = () => secret(Math.floor(Math.random() * 52)); $('#y').onclick = guide;
+}
+function guide() {
+  const G = [
+   ['L’enveloppe', 'La personne dit une carte. Elle apparaît retournée dans ton paquet, ou sur SON téléphone.', ['Demande-lui de dire une carte à voix haute.', 'Tourne l’écran vers toi et touche « Commencer ». Choisis la couleur, puis la valeur qu’elle a dites.', 'Montre-lui l’écran : elle voit seulement un paquet fermé.', 'Touche « Ouvrir le paquet » : sa carte est la seule retournée. Ou touche « Sur ton téléphone » et fais-lui scanner le code.'], 'Avant de te rencontrer, j’ai retourné une seule carte dans ce paquet. Dis-moi la première qui te vient.', 'Elle croit que tout était prêt avant. En vrai, tu viens de le régler sous son nez.'],
+   ['L’oracle', 'On pose une question, le téléphone donne la bonne réponse.', ['Apprends une info sur la personne : un prénom, un métier, une ville. Demande-la en douce à un pote.', 'Touche « Commencer », tape la réponse, puis « Cacher ».', 'Montre l’écran. Touche plusieurs lettres au hasard : l’invocation s’écrit toute seule.', 'Touche la 2e case, écris la question, puis « Interroger l’oracle ».'], 'Pose une question dont je ne peux pas connaître la réponse. L’oracle, lui, la connaît.', 'La réponse était déjà dans le téléphone avant la question.'],
+   ['Le grand calcul', 'Trois personnes choisissent des nombres. Le résultat est la date et l’heure du moment.', ['Touche « Commencer » : une calculatrice piégée s’ouvre.', 'Fais dire un nombre de 4 chiffres à trois personnes. Tape-les avec × entre eux.', 'Touche =.', 'Lis le résultat : jour, mois, année, heure, minute. Fais-leur regarder leur montre tout de suite.'], 'Vous avez choisi vos nombres librement. Regardez ce qu’ils donnent… et regardez l’heure.', 'La calculatrice affiche toujours la date et l’heure, quels que soient les nombres. Elle ne le fait qu’une fois : reviens ici pour la piéger à nouveau.'],
+   ['Vingt et une', 'La personne choisit une carte sans rien dire. Tu la retrouves.', ['Touche « Commencer » et donne-lui le téléphone.', 'Elle choisit une carte des yeux et touche sa colonne.', 'Elle recommence deux fois. La carte s’affiche.'], 'Ne me dis rien. Montre-moi juste la colonne, je lis le reste sur ton visage.', 'Après trois questions, sa carte arrive toujours au milieu du paquet. Rien à faire, ça marche seul.'],
+   ['Disparue', 'La personne pense à une carte parmi 6. Elle disparaît.', ['Touche « Commencer » et montre l’écran.', 'Elle pense à une carte. Touche « C’est bon ».', 'Regarde-la dans les yeux pendant 4 secondes. Montre : sa carte n’est plus là.'], 'Pense à une seule carte. Je vais te l’enlever de la tête.', 'Les 5 cartes sont toutes différentes des 6 premières ! Elle ne regardait que la sienne. À faire une seule fois par personne.'],
+   ['Le nombre', 'La personne pense à un nombre de 1 à 63. Tu le donnes.', ['Touche « Commencer » et donne-lui le téléphone.', 'Elle répond Oui ou Non 6 fois : est-ce que son nombre est dans la grille ?', 'Son nombre s’affiche.'], 'Réponds juste oui ou non. Je m’occupe du reste.', 'Chaque grille vaut 1, 2, 4, 8, 16 ou 32. Le site additionne les Oui.']];
+  const L = [enveloppe, prepOracle, () => calcul(true), vingtEtUne, disparue, nombre];
+  app.innerHTML = `<button class="back">Fermer</button><main class="guide"><h1>Mode d’emploi secret</h1><p>Toi seul dois voir cette page. Pour y revenir : tape 5 fois sur le grand titre, ou touche le petit point doré en bas à droite.</p>
+  ${G.map((g, i) => `<section><h2>${g[0]}</h2><p>${g[1]}</p><ol>${g[2].map(x => `<li>${x}</li>`).join('')}</ol><p class="dis">Dis : « ${g[3]} »</p><p><b>Le secret :</b> ${g[4]}</p><div class="row"><button data-l="${i}">Commencer</button></div></section>`).join('')}
+  <section><h2>Mode expert</h2><p>Pour l’enveloppe : plus de boutons, tu touches l’écran 2 fois devant la personne et elle ne voit rien. Entraîne-toi d’abord avec les repères.</p><div class="row"><button id="ent">M’entraîner</button><button id="ex" class="s">Mode expert : ${expert ? 'activé' : 'coupé'}</button></div></section>
+  <section><h2>Les 4 règles</h2><ol><li>Parle et regarde la personne quand tu touches l’écran.</li><li>Prends ton temps avant de montrer le résultat.</li><li>Ne refais jamais le même tour à la même personne.</li><li>Ne dis jamais le secret.</li></ol><div class="row"><button id="off" class="s">Verrouiller le site</button></div></section></main>`;
+  scrollTo(0, 0); $('.back').onclick = accueil; document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => L[b.dataset.l]());
+  $('#ent').onclick = () => secret(Math.floor(Math.random() * 52)); $('#off').onclick = () => { mem.set(false); accueil(); };
+  $('#ex').onclick = () => { expert = !expert; try { localStorage.setItem('expert', expert ? '1' : '0'); } catch {} $('#ex').textContent = `Mode expert : ${expert ? 'activé' : 'coupé'}`; };
+}
+function prepOracle() {
+  vue(`<p class="prive">Toi seul regardes l’écran</p><h2>La réponse de l’oracle</h2><input class="rep" id="rs" maxlength="40" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Sarah"><button id="ca">Cacher</button>`);
+  $('#rs').focus(); $('#ca').onclick = () => { const v = $('#rs').value.trim(); if (v) oracle(v); else $('#rs').focus(); };
 }
 function pret(c) {
   setTimeout(() => {
@@ -2427,7 +2485,7 @@ function pret(c) {
 function etale(c) {
   const p = 14 + Math.floor(Math.random() * 24);
   vue(`<h2>Une seule carte est retournée</h2><div class="ligne">${suite(52).map(i => i === p ? `<div class="card dos" id="x"></div>` : `<div class="card dos"></div>`).join('')}</div><p id="fin">Regarde bien.</p>`);
-  setTimeout(() => { $('#x') && ($('#x').outerHTML = carte(c, 'pop')); buzz([20, 60, 60]); $('#fin') && ($('#fin').innerHTML = `Le <b>${nom(c)}</b>.`); }, 1700);
+  setTimeout(() => { $('#x') && ($('#x').outerHTML = carte(c, 'pop')); buzz([20, 60, 60]); $('#fin') && ($('#fin').innerHTML = `<b>${maj(art(c))}</b>.`); }, 1700);
 }
 const code = c => ((c + 52 * Math.floor(Math.random() * 900)) * 7919 + 13).toString(36);
 const lit = h => { const n = (parseInt(h, 36) - 13) / 7919; return /^[a-z0-9]{1,8}$/.test(h) && Number.isInteger(n) && n >= 0 ? n % 52 : -1; };
@@ -2438,7 +2496,7 @@ function qr(c) {
 function lettre(c) {
   app.innerHTML = `<main><h2>Une enveloppe à ton nom</h2><p>Repense à ta carte, très fort. Puis brise le sceau.</p><button class="env" aria-label="Briser le sceau"></button></main>`;
   $('.env').onclick = async () => { buzz(30); app.innerHTML = `<main><h2>Je t’entends penser…</h2></main>`; await attendre(1600);
-    app.innerHTML = `<main><p>Tu pensais au</p>${carte(c, 'pop', '--w:min(58vw,250px)')}<h2>${nom(c)}</h2><p>Range ton téléphone. Ça ne sert à rien de chercher.</p></main>`; buzz([20, 60, 80]); };
+    app.innerHTML = `<main><p>Ta carte, c’est</p>${carte(c, 'pop', '--w:min(58vw,250px)')}<h2>${art(c)}</h2><p>Range ton téléphone. Ça ne sert à rien de chercher.</p></main>`; buzz([20, 60, 80]); };
 }
 
 /* 2. Vingt et une */
@@ -2451,7 +2509,7 @@ function vingtEtUne() {
       const c = [0, 1, 2].map(k => p.filter((_, i) => i % 3 === k)), k = +b.dataset.k, a = [0, 1, 2].filter(x => x !== k); p = [...c[a[0]], ...c[k], ...c[a[1]]];
       ++n < 3 ? donne() : fin(p[10]); });
   };
-  const fin = async c => { vue(`<h2>Ne bouge plus</h2><p>Fixe-moi. Pense à ta carte.</p>`); await attendre(2200); if (!$('main h2')) return; vue(`<p>Tu pensais au</p>${carte(c, 'pop', '--w:min(54vw,230px)')}<h2>${nom(c)}</h2><button id="z">Encore</button>`); $('#z').onclick = vingtEtUne; buzz([20, 60, 80]); };
+  const fin = async c => { vue(`<h2>Ne bouge plus</h2><p>Fixe-moi. Pense à ta carte.</p>`); await attendre(2200); if (!$('main h2')) return; vue(`<p>Ta carte, c’est</p>${carte(c, 'pop', '--w:min(54vw,230px)')}<h2>${art(c)}</h2><button id="z">Encore</button>`); $('#z').onclick = vingtEtUne; buzz([20, 60, 80]); };
   donne();
 }
 
@@ -2474,9 +2532,9 @@ function nombre() {
 }
 
 /* 5. Le grand calcul */
-function calcul() {
+function calcul(piege) {
   vue(`<div class="calc"><output>0</output><div>${['C', '÷', '×', '−', '7', '8', '9', '+', '4', '5', '6', '%', '1', '2', '3', '=', '0', '00', ',', '⌫'].map(k => `<button class="${'÷×−+=%'.includes(k) ? 'o' : ''}">${k}</button>`).join('')}</div></div>`, false);
-  const out = $('output'); let e = '', arme = false, fini = false, tap = 0;
+  const out = $('output'); let e = '', arme = piege === true, fini = false, tap = 0;
   const show = () => out.textContent = e || '0';
   out.onclick = () => { const t = Date.now(); if (t - tap < 450 && mem.get()) { arme = !arme; buzz(arme ? 40 : [20, 40, 20]); $('.calc').style.boxShadow = arme ? '0 3px 0 #0006' : ''; } tap = t; };
   document.querySelectorAll('.calc button').forEach(b => b.onclick = () => { const k = b.textContent, op = '÷×−+'.includes(k);
@@ -2495,10 +2553,10 @@ function evalue(e) {
 }
 
 /* 6. L'oracle */
-function oracle() {
+function oracle(donne) {
   const P = 'Grand oracle, toi qui vois à travers les esprits et les murs, daigne répondre à ma question';
   const NON = ['L’oracle ne parle qu’à ceux qui y croient.', 'Ton esprit fait trop de bruit. Laisse le mentaliste écrire.', 'Je ne te connais pas encore.', 'La question est bonne. Tes mains, non.', 'Pas ce soir. Pas à toi.'];
-  let n = 0, sec = '', ecoute = false, q = '', c = 0;
+  let n = 0, sec = typeof donne === 'string' ? donne : '', ecoute = false, q = '', c = 0;
   vue(`<h2>L’oracle</h2><div class="champ on" id="p" data-p="Écris l’invocation"></div><div class="champ" id="q" data-p="Pose ta question"></div>
   <div class="clavier">${['azertyuiop', 'qsdfghjklm', 'wxcvbné’-'].map((l, i) => `<div>${[...l].map(k => `<button data-c="${k}">${k}</button>`).join('')}${i === 2 ? '<button data-c="⌫">⌫</button>' : ''}</div>`).join('')}<div><button data-c="0-9">123</button><button class="l" data-c=" ">espace</button><button data-c=".">.</button><button data-c="?">?</button></div></div><button id="go">Interroger l’oracle</button>`);
   const p = $('#p'), qq = $('#q'), foc = k => { c = k; p.classList.toggle('on', !k); qq.classList.toggle('on', !!k); };
@@ -2508,11 +2566,11 @@ function oracle() {
     if (k === '0-9') { num = !num; R.forEach((x, i) => { x.dataset.c = x.textContent = num ? '1234567890'[i] : 'azertyuiop'[i]; }); b.textContent = num ? 'abc' : '123'; return; }
     if (c) { q = k === '⌫' ? q.slice(0, -1) : (q + k).slice(0, 120); qq.textContent = q.charAt(0).toUpperCase() + q.slice(1); return; }
     if (k === '⌫') { n = Math.max(0, n - 1); if (ecoute) sec = sec.slice(0, -1); }
-    else { if (k === '.' && mem.get()) { ecoute = !ecoute; if (ecoute) sec = ''; } else if (ecoute) sec += k; n = Math.min(P.length, n + 1); }
+    else { if (k === '.' && mem.get()) { ecoute = !ecoute; if (ecoute) sec = ''; } else if (ecoute) sec += k; n = Math.min(P.length, n + (typeof donne === 'string' ? 4 : 1)); }
     p.textContent = P.slice(0, n); if (n === P.length && !ecoute) foc(1); });
   $('#go').onclick = async () => { if (!q) { foc(1); return; } const s = sec.trim(), a = s ? s.replace(/(^|[\s-])\S/g, m => m.toUpperCase()) : NON[Math.floor(Math.random() * NON.length)];
     vue(`<h2>L’oracle écoute…</h2>`); await attendre(2400); if (!$('main h2')) return; vue(`<p id="qq"></p><h1 class="pop" id="rep"></h1><button id="z">Nouvelle question</button>`);
-    $('#qq').textContent = q.charAt(0).toUpperCase() + q.slice(1); $('#rep').textContent = a; if (!s) $('#rep').style.fontSize = '34px'; $('#z').onclick = oracle; buzz([20, 60, 80]); };
+    $('#qq').textContent = q.charAt(0).toUpperCase() + q.slice(1); $('#rep').textContent = a; if (!s) $('#rep').style.fontSize = '34px'; $('#z').onclick = () => oracle(); buzz([20, 60, 80]); };
 }
 const ouvre = () => { const c = lit(location.hash.slice(1)); c >= 0 ? lettre(c) : accueil(); };
 addEventListener('hashchange', ouvre); ouvre();
